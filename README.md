@@ -1,1 +1,1 @@
-# Aprendizado-de-M-quina-A---Competi-o
+# Aprendizado de Máquina A (Competição)
