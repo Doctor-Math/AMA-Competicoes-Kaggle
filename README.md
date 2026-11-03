@@ -125,6 +125,3 @@ cd nome-do-repositorio
 ## 📜 Licença
 
 Este projeto está sob a licença [MIT](https://www.google.com/search?q=LICENSE).
-
-
-```
