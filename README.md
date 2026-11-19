@@ -1,22 +1,65 @@
-# Aprendizado de Máquina A (Competição)
+# ICE181 — Aprendizado de Máquina A (Competições Kaggle) 🎓
+
 ![Badge Em Andamento](https://img.shields.io/badge/Status-Em%20andamento-yellow)
 [![Data Science](https://img.shields.io/badge/UFMG-Ci%C3%AAncia%20de%20Dados-red)](https://dcc.ufmg.br/)
+![Python](https://img.shields.io/badge/Python-3.12%2B-blue)
 
-# Previsão de Inadimplência de Empréstimo 📊
-
-Este repositório contém a solução desenvolvida para a competição interna de **Previsão de Inadimplência de Empréstimo** da disciplina **ICE181 — Aprendizado de Máquina A** (Universidade Federal de Minas Gerais - UFMG).
-
-O objetivo do desafio foi construir um modelo capaz de prever o risco de inadimplência (`loan_status`) em contratos de crédito, utilizando **estritamente algoritmos lineares e discriminantes**, conforme as restrições da disciplina.
+Repositório dedicado às soluções desenvolvidas para as competições internas da disciplina **ICE181 — Aprendizado de Máquina A** do Bacharelado em Ciência de Dados da **Universidade Federal de Minas Gerais (UFMG)**.
 
 ---
 
-## 🚀 Desempenho e Resultados
+## 📌 Visão Geral das Competições
 
-O modelo final (**Modelo 9**) consiste em uma **Regressão Logística L1 (Lasso, $C=0.1$)** com *Target Encoding* por *cross-fitting* interno e limiares cumulativos, obtendo os seguintes resultados:
+| Trabalho | Problema | Restrições / Regras | Métrica | Status |
+| :--- | :--- | :--- | :---: | :---: |
+| **Trabalho 1** | Previsão de Inadimplência de Empréstimo (`loan_status`) | Estritamente modelos lineares e discriminantes | PR AUC | ✅ Concluído (`0.98086` Público) |
+| **Trabalho 2** | Previsão de Vendas Diárias no Varejo (`num_sold`) | Séries temporais (2017–2019); proibido redes neurais | MAPE | 🔄 Em andamento |
 
-* **PR AUC (CV 5-Fold Local):** `0.88937 ± 0.00952`
-* **ROC AUC (CV 5-Fold Local):** `0.96347 ± 0.00328`
-* **Leaderboard Público (Kaggle):** `0.98086`
+---
+
+## 📈 Trabalho 2: Previsão de Vendas Diárias (Séries Temporais)
+![Badge Em Andamento](https://img.shields.io/badge/Status-Em%20andamento-yellow)
+
+Previsão diária de demanda (`num_sold`) para **90 séries temporais** ($6 \text{ países} \times 3 \text{ lojas} \times 5 \text{ produtos}$) ao longo de 3 anos futuros (`2017–2019`) a partir do histórico de `2010–2016` (230.130 registros), avaliada por **MAPE** (Placar Público em `2017` e Privado em `2018–2019`).
+
+### 🛠️ Metodologia & Diagnóstico Exploratório
+* **Imputação Multiplicativa de Censura à Esquerda:** Os `8.871` valores ausentes ocorrem exclusivamente no Canadá ($y < 200$) e no Quênia ($y < 5$). Como o mix diário de produtos é invariante entre países e lojas, os valores censurados são reconstruídos via proporção diária dos países completos ancorada no `PRODUTO_B`.
+* **Decomposição Log-Linear:** As séries seguem estrutura multiplicativa ( $\text{País}(t) \times \text{Loja} \times \text{Produto}(t) \times \text{Calendário}(t)$ ). A modelagem em $\ln(\text{num sold})$ lineariza os fatores e alinha a função de perda ao erro relativo (MAPE).
+* **Engenharia Temporal & Calendário:** Tendência contínua por país, harmônicos de Fourier para sazonalidade anual (365,25 dias) e bienal (730,5 dias para o `PRODUTO_C`), indicadores de fim de semana e janela específica para o pico de Ano Novo (23/dez a 05/jan).
+* **Validação Temporal:** Janela expansível (*Rolling-Origin*) de 1 ano (`2014`, `2015`, `2016`) espelhando o placar público e validação multi-horizonte de 3 anos (`Treino 2010–2013` $\rightarrow$ `Val 2014–2016`) espelhando o placar privado.
+
+### 📊 Evolução dos Modelos (Validação Temporal vs. Leaderboard)
+
+| # | Modelo / Abordagem | MAPE Val 2014 | MAPE Val 2016 | MAPE Média Rolling | Leaderboard Público |
+| :---: | :--- | :---: | :---: | :---: | :---: |
+| **1** | Baseline: *Seasonal Naive* (Lag 364 dias) | 8,36% | 8,26% | 10,19% | — |
+| **2** | Regressão Ridge ($\ln y$ + Fourier + Interações) | 6,39% | 7,86% | 11,06% | — |
+| **3** | HistGradientBoosting ($\ln y$) | 6,24% | **6,36%** | **9,53%** | — |
+| **4** | Híbrido (Tendência Ridge + Resíduos HGBR) | **5,98%** | 6,70% | 9,83% | — |
+
+*(Tabela será atualizada com dados externos macroeconômicos, ensemble final e resultados oficiais do Kaggle).*
+
+---
+
+## 💳 Trabalho 1: Previsão de Inadimplência de Empréstimo
+![Badge Concluído](https://img.shields.io/badge/Status-Conclu%C3%ADdo-brightgreen)
+
+Classificação de risco de crédito (`loan_status`) sob a restrição de utilizar **estritamente algoritmos lineares e discriminantes**.
+
+### 🛠️ Metodologia Resumida
+* **Limpeza & Transformações:** Tratamento defensivo de inconsistências cadastrais, transformação $\log(1+x)$ em variáveis assimétricas, cálculo de razão empréstimo/renda e comprometimento ($DTI$).
+* **Representação Não Linear:** Discretização ordinal por limiares cumulativos (`QuantisCumulativos`), cruzamentos categóricos (`moradia_grau`, `finalidade_grau`, `moradia_finalidade`) e *Target Encoding* bayesiano ($m=5$) com *cross-fitting* interno de 5 folds.
+* **Modelo Campeão:** Regressão Logística com regularização L1 (Lasso, $C=0.1$, *solver* `liblinear`) sobre expansão polinomial de 2ª ordem.
+
+### 📊 Resumo dos Modelos (CV 5-Fold vs. Leaderboard)
+
+| # | Modelo / Abordagem | PR AUC (CV 5-Fold) | ROC AUC (CV 5-Fold) | Leaderboard Público |
+| :---: | :--- | :---: | :---: | :---: |
+| **1** | Baseline: Regressão Logística Simples | $0,65088 \pm 0,00631$ | $0,88645 \pm 0,00390$ | 0.76047 |
+| **2** | LDA com Engenharia de Atributos | $0,67898 \pm 0,00921$ | $0,89959 \pm 0,00477$ | 0.78052 |
+| **5** | Logística com Faixas e Interações ($C=0.01$) | $0,84152 \pm 0,01214$ | $0,93532 \pm 0,00656$ | 0.92234 |
+| **7** | Logística com Regularização por Bloco | $0,87757 \pm 0,01051$ | $0,95854 \pm 0,00395$ | 0.97001 |
+| **9** | **Logística L1 + Limiares + Target Encoding ($m=5$)** | **$0,88937 \pm 0,00952$** | **$0,96347 \pm 0,00328$** | **0.98086** |
 
 ---
 
@@ -24,103 +67,18 @@ O modelo final (**Modelo 9**) consiste em uma **Regressão Logística L1 (Lasso,
 
 ```text
 .
-├── starter/
-│   ├── data/
-│   │   ├── train.csv              # Base de treino com rótulo loan_status
-│   │   └── test.csv               # Base de teste da competição
-│   ├── anomalias_historico.png    # Gráficos da análise exploratória (EDA)
-│   ├── starter.ipynb              # Notebook principal (reprodutibilidade ponta a ponta)
-│   ├── submission.csv             # Submissão final enviada ao Kaggle
-│   └── submission_inverted.csv    # Submissão alternativa/controle
-├── LICENSE                        # Licença do repositório
-└── README.md                      # Documentação do projeto
+├── starter/      # Solução da 1ª competição (Classificação Linear)
+│   ├── starter.ipynb
+│   └── submission.csv
+├── starter_tp2/      # Solução da 2ª competição (Séries Temporais)
+│   ├── data/                      # train.csv e test.csv
+│   ├── eda_diagnostico.png        # Diagnóstico exploratório
+│   ├── starter.ipynb              # Pipeline reprodutível ponta a ponta
+│   └── submission.csv             # Submissão final do Kaggle
+├── LICENSE
+└── README.md
 
 ```
-
----
-
-## 🛠️ Metodologia & Engenharia de Atributos
-
-A solução explorou ao máximo a representação espacial dos dados para permitir que a Regressão Logística capturasse fronteiras de decisão complexas e não-lineares:
-
-1. **Limpeza Defensiva:**
-* Inconsistências físicas e cadastrais (ex.: idade fora de $[18, 100]$, tempo de emprego $> \text{idade} - 14$, histórico de crédito $> \text{idade} - 18$) foram convertidas em `NaN` e imputadas pela mediana dentro de cada *fold*.
-
-
-2. **Transformações Financeiras:**
-* Aplicação de $\log(1 + x)$ nas variáveis de renda anual e valor do empréstimo para suavizar a cauda longa.
-* Cálculo da razão exata valor/renda (`proporcao_calculada`) e estimativa do comprometimento de renda ($DTI$).
-
-
-3. **Discretização por Limiares Cumulativos (`QuantisCumulativos`):**
-* Substituição das faixas discretas por indicadores ordinais cumulativos ($x \ge c_k$), permitindo que a Regressão Logística atue como um modelo linear por partes (*piecewise linear*).
-
-
-4. **Combinações Categóricas de Perfil:**
-* Criação de atributos cruzados (`moradia_grau`, `finalidade_grau` e `moradia_finalidade`) para capturar efeitos de risco específicos por perfil de cliente.
-
-
-5. **Codificação Supervisionada de Renda (*Target Encoding*):**
-* Mapeamento do risco por faixa de renda anual com suavização bayesiana ($m=5$).
-* Utilização de *cross-fitting* interno (5 sub-folds no treino) para impedir vazamento de dados (*data leakage*).
-
-
-6. **Seleção e Regularização L1:**
-* Aplicação da penalidade Lasso ($C=0.1$, *solver* `liblinear`) para zerar automaticamente coeficientes redundantes da expansão polinomial de $2^{\text{a}}$ ordem.
-
-
-
----
-
-## 📊 Evolução dos Modelos (Validação Cruzada vs. Leaderboard)
-
-| # | Modelo / Abordagem | PR AUC Local (CV 5-Fold) | ROC AUC Local | Leaderboard Público |
-| --- | --- | --- | --- | --- |
-| **1** | Baseline: Regressão Logística Simples | $0,65088 \pm 0,00631$ | $0,88645 \pm 0,00390$ | 0.76047 |
-| **2** | LDA com Engenharia de Atributos | $0,67898 \pm 0,00921$ | $0,89959 \pm 0,00477$ | 0.78052 |
-| **3** | Regressão Logística Linear + FeatEng ($C=1.0$) | $0,71487 \pm 0,00856$ | $0,90647 \pm 0,00428$ | — |
-| **4** | Regressão Logística Polinomial ($C=10.0$) | $0,71502 \pm 0,00877$ | $0,90641 \pm 0,00431$ | — |
-| **5** | Logística com Faixas e Interações ($C=0.01$) | $0,84152 \pm 0,01214$ | $0,93532 \pm 0,00656$ | 0.92234 |
-| **6** | Logística com Rendas Recorrentes e Perfis | $0,87289 \pm 0,01139$ | $0,95505 \pm 0,00474$ | 0.96529 |
-| **7** | Logística com Regularização por Bloco e Intervalos | $0,87757 \pm 0,01051$ | $0,95854 \pm 0,00395$ | 0.97001 |
-| **8** | Logística L1 com Limiares e Taxa por Renda ($m=20$) | $0,88857 \pm 0,00938$ | $0,96331 \pm 0,00319$ | 0.98021 |
-| **9** | **Logística L1 com Suavização Reduzida ($m=5$) (Campeão)** | **$0,88937 \pm 0,00952$** | **$0,96347 \pm 0,00328$** | **0.98086** |
-
----
-
-## 💻 Ambiente & Dependências
-
-O projeto foi executado no seguinte ambiente:
-
-* **Python:** 3.12+
-* **NumPy:** 2.5.4
-* **pandas:** 3.1.0
-* **scikit-learn:** 1.9.1
-* **SciPy:** 1.18.1
-* **Matplotlib:** 3.10.9
-* **seaborn:** 0.13.2
-
-### Como Reproduzir os Resultados
-
-1. Clone o repositório:
-```bash
-git clone [https://github.com/Doctor-Math/nome-do-repositorio.git](https://github.com/Doctor-Math/nome-do-repositorio.git)
-cd nome-do-repositorio
-
-```
-
-
-2. Certifique-se de que os arquivos `train.csv` e `test.csv` estão localizados na pasta `starter/data/`.
-3. Execute o notebook `starter/starter.ipynb` de ponta a ponta. O código utilizará a semente fixa (`RANDOM_STATE = 42`) e gerará exatamente o arquivo `submission.csv` enviado ao Kaggle.
-
----
-
-## 👥 Autores
-
-* **Felipe Silva Fraga Damasceno** — Matrícula: 2024023708 (`felipedamasceno-14@ufmg.br`)
-* **Matheus Soares dos Santos de Freitas** — Matrícula: 2024080043 (`matheussdsf@ufmg.br`)
-
----
 
 ## 📜 Licença
 
