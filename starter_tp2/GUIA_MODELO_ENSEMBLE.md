@@ -1,6 +1,6 @@
 # Guia de estudo — Previsão de vendas diárias com o Ensemble V3
 
-A V3 calibra o nível das previsões do ensemble V2 e arredonda o resultado para unidades inteiras. Na validação temporal de três anos, o MAPE caiu de **4,358% para 4,184%**. A V2 tem MAPE público confirmado de **4,671%** em 2017. O resultado da V3 no Kaggle ainda está em aberto. [Notebook principal](starter.ipynb) · [CSV V3](submission.csv) · [CSV V2](submission_v2_ensemble.csv)
+A V3 calibra o nível das previsões do ensemble V2 e arredonda o resultado para unidades inteiras. Na validação temporal de três anos, o MAPE caiu de **4,358% para 4,184%**. No placar público de 2017, o MAPE caiu de **4,671%** na V2 para **4,301%** na V3 (`0,04301`), uma redução de **0,370 ponto percentual**. [Notebook principal](starter.ipynb) · [CSV V3](submission.csv) · [CSV V2](submission_v2_ensemble.csv)
 
 Para estudar o projeto, siga a ordem do guia. Comece pela decomposição e pelos valores ausentes, depois entenda o papel de cada modelo da V2. Por fim, refaça a calibração da V3 e leia os resultados por horizonte.
 
@@ -69,7 +69,7 @@ Todos os números abaixo foram executados e verificados no mesmo protocolo de 4 
 | **5. V1 · + PIB per capita USD (sem CPI)** | `4,750%` | `4,461%` | `4,895%` | `4,685%` | `0,07650` |
 | **6. V1 · + PIB nominal + CPI (5 Arq)** | `4,695%` | `4,553%` | `4,766%` | `4,452%` | `0,06648` |
 | **7. V2 · Ensemble Final (5 Arq · S_ADE + Macro Real + AR1)** | **`4,358%`** | **`4,180%`** | **`4,447%`** | **`4,345%`** | **`0,04671`** |
-| **8. V3 · V2 calibrada e arredondada** | **`4,184%`** | **`4,117%`** | **`4,217%`** | **`4,142%`** | Pendente |
+| **8. V3 · V2 calibrada e arredondada** | **`4,184%`** | **`4,117%`** | **`4,217%`** | **`4,142%`** | **`0,04301`** |
 
 ### Desempenho individual das 5 arquiteturas na V2 (todas sem redes neurais)
 
@@ -156,7 +156,7 @@ Em cada corte, estimamos os parâmetros apenas com vendas anteriores à data ini
 - **Horizontes.** O primeiro ano aproxima a distância do placar público. Os anos 2–3 aproximam a distância do privado. As janelas históricas se sobrepõem, portanto os cortes compartilham parte das observações.
 - **Censura.** O MAPE local usa os rótulos presentes no treino. A avaliação das vendas observadas abaixo ou perto dos limiares pode diferir no Kaggle porque os dias sem rótulo ficam fora do cálculo local.
 - **Dados externos.** Em todas as versões com macro, usamos indicadores anuais já realizados do Banco Mundial, inclusive nos anos avaliados. A validação mede o desempenho condicionado a esses indicadores. Em uma aplicação em tempo real, seria preciso usar projeções disponíveis na data do corte. A seção 11 do notebook declara as séries macro, a fonte dos feriados e o uso de IA. [Banco Mundial](https://data.worldbank.org/) · [Notebook](starter.ipynb)
-- **Placar.** O público corresponde a 2017 e o privado a 2018–2019. Registre a pontuação e a posição de cada envio junto com o nome do CSV, para manter a associação entre arquivo e resultado.
+- **Placar.** O público corresponde a 2017 e o privado a 2018–2019. O envio de `submission.csv` da V3 obteve `0,04301` no público. O resultado privado ainda está em aberto.
 
 ## 8. Como reproduzir e se preparar para explicar
 
