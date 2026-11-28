@@ -1,6 +1,8 @@
-# Guia Completo do Zero: Do `0,11965` ao **Ensemble V2 (`0,04671` no Kaggle / `4,358%` local)**
+# Guia de estudo — Previsão de vendas diárias com o Ensemble V3
 
-Este guia explica **de forma intuitiva e defensável — partindo do zero —** toda a arquitetura de [starter.ipynb](starter.ipynb), por que a versão V1 obteve `0,06648` no Kaggle (`4,695%` local) e como **cinco melhorias estruturais transparentes** derrubaram o erro na validação temporal para **`4,358%` Geral** e **`4,180%` no Ano 1** — levando o placar público no Kaggle para **`0,04671`** (praticamente no piso teórico de ruído diário de `~4,13%`), gerando a submissão atual em [submission.csv](submission.csv) (preservada também em `submission_v2_ensemble.csv`).
+A V3 calibra o nível das previsões do ensemble V2 e arredonda o resultado para unidades inteiras. Na validação temporal de três anos, o MAPE caiu de **4,358% para 4,184%**. A V2 tem MAPE público confirmado de **4,671%** em 2017. O resultado da V3 no Kaggle ainda está em aberto. [Notebook principal](starter.ipynb) · [CSV V3](submission.csv) · [CSV V2](submission_v2_ensemble.csv)
+
+Para estudar o projeto, siga a ordem do guia. Comece pela decomposição e pelos valores ausentes, depois entenda o papel de cada modelo da V2. Por fim, refaça a calibração da V3 e leia os resultados por horizonte.
 
 ---
 
@@ -23,7 +25,7 @@ $$\text{MAPE} = \frac{100\%}{N} \sum_{i=1}^{N} \frac{|\hat{y}_i - y_i|}{y_i}$$
 
 ## 2. As 4 engrenagens multiplicativas descobertas na EDA
 
-A análise exploratória mostra que os dados seguem uma estrutura multiplicativa quase exata de **4 fatores independentes**:
+A análise exploratória mostra que os dados seguem uma estrutura multiplicativa aproximada de **4 fatores**:
 
 $$\text{Vendas}(d, c, l, p) \;\approx\; \underbrace{\text{Patamar do País}(c, d)}_{\text{PIB nominal + PIB real + CPI rel + AR(1)}} \;\times\; \underbrace{\text{Calendário}(d, c)}_{\text{Dia da semana + EOY por país + Onda [0,+9]}} \;\times\; \underbrace{\text{Fatia da Loja}(l)}_{\text{Constante universal}} \;\times\; \underbrace{\text{Mix do Produto}(d, p)}_{\text{Fatoração } S_{ADE}}$$
 
@@ -36,11 +38,11 @@ $$\text{Vendas}(d, c, l, p) \;\approx\; \underbrace{\text{Patamar do País}(c, d
 
 ## 3. Por que a V1 travou em `0,06648` e como a **V2** corrigiu 5 gargalos
 
-Ao auditar os resíduos do treino `2010–2016` contra o piso teórico de ruído diário (`~4,13%` de MAPE mínimo irreduzível), encontramos **5 falhas estruturais concretas na V1**:
+A análise dos resíduos de `2010–2016` motivou cinco mudanças na V2.
 
 1. **Contaminação bienal no volume total (Fatoração $S_{ADE}$):**
    * *Na V1:* dividíamos `PRODUTO_B` por `mix['PRODUTO_B']` normalizado para soma `1`. Como `B` e `C` têm ciclo de 2 anos e a soma força todos a somarem `1`, o volume diário calculado ficava contaminado por uma onda bienal espúria de `±1,56%` entre anos pares e ímpares.
-   * *Na V2:* dividimos os 5 produtos por **$S_{ADE}(d) = Y_A(d) + Y_D(d) + Y_E(d)$** (que só têm ciclo de 1 ano, sem componente bienal), ajustamos harmônicos `365,25d` em `A/D/E` e `730,5d` em `B/C`, e estimamos $V_{\text{base}}$ somando `B+C+D+E`. Isso cancela $G(t)$, PIB e calendário dia a dia sem nenhum viés.
+   * *Na V2:* dividimos os 5 produtos por **$S_{ADE}(d) = Y_A(d) + Y_D(d) + Y_E(d)$** (que só têm ciclo de 1 ano, sem componente bienal), ajustamos harmônicos `365,25d` em `A/D/E` e `730,5d` em `B/C`, e estimamos $V_{\text{base}}$ somando `B+C+D+E`. Se a decomposição multiplicativa vale, a razão elimina os fatores comuns de nível e calendário. O volume recuperado continua sendo uma estimativa.
 2. **Feriados incompletos e eventos ruidosos (`holidays`):**
    * *Na V1:* usava `observed=False` (perdendo dias compensatórios oficiais em Canadá, Quênia e Singapura), excluía a Epifania (`06/jan`) na Finlândia/Itália, incluía eleições únicas (`Polling Day`, `Election Day`), o feriado abolido de `4/nov` na Itália, `Good Friday` no Canadá (efeito empírico médio de apenas `+0,5%` nos 7 anos) e perdia dois feriados recorrentes quenianos ausentes na biblioteca entre 2010–2017 (*Eid al-Adha* e *Moi Day* `10/out`). Além disso, a curva `23/dez–10/jan` era global, embora os países tenham amplitudes ligeiramente diferentes no Ano Novo.
    * *Na V2:* ativamos `observed=True`, filtramos eventos políticos pontuais, preservamos a Epifania, incluímos *Moi Day* (`10/out`) e *Eid al-Adha* (pelas datas lunares oficiais de Singapura) no Quênia e permitimos ajuste de fim de ano por país.
@@ -58,7 +60,7 @@ Ao auditar os resíduos do treino `2010–2016` contra o piso teórico de ruído
 
 Todos os números abaixo foram executados e verificados no mesmo protocolo de 4 cortes temporais (`2013`, `2014`, `2015`, `2016`) em [starter.ipynb](starter.ipynb):
 
-| Etapa / Modelo | Local Geral (3a) | Local Ano 1 | Local Anos 2–3 | Corte `2015→1a` | Kaggle Public LB |
+| Etapa / Modelo | Local Geral (3a) | Local Ano 1 | Local Anos 2–3 | Val. 2016 (1 ano) | Kaggle Public LB |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | **1. Ingênuo sazonal (`364d`)** | `12,629%` | `8,226%` | `14,834%` | `8,316%` | — |
 | **2. Decomposição Multiplicativa (Seção 5)** | `10,497%` | `6,106%` | `12,696%` | `5,279%` | `0,11965` |
@@ -67,6 +69,7 @@ Todos os números abaixo foram executados e verificados no mesmo protocolo de 4 
 | **5. V1 · + PIB per capita USD (sem CPI)** | `4,750%` | `4,461%` | `4,895%` | `4,685%` | `0,07650` |
 | **6. V1 · + PIB nominal + CPI (5 Arq)** | `4,695%` | `4,553%` | `4,766%` | `4,452%` | `0,06648` |
 | **7. V2 · Ensemble Final (5 Arq · S_ADE + Macro Real + AR1)** | **`4,358%`** | **`4,180%`** | **`4,447%`** | **`4,345%`** | **`0,04671`** |
+| **8. V3 · V2 calibrada e arredondada** | **`4,184%`** | **`4,117%`** | **`4,217%`** | **`4,142%`** | Pendente |
 
 ### Desempenho individual das 5 arquiteturas na V2 (todas sem redes neurais)
 
@@ -85,7 +88,7 @@ flowchart LR
     M5 --> ENS
 ```
 
-| Arquitetura V2 | Local Geral (3a) | Ano 1 | Anos 2–3 | Corte `2014→2a` | Corte `2015→1a` |
+| Arquitetura V2 | Local Geral (3a) | Ano 1 | Anos 2–3 | Val. 2015–2016 (2 anos) | Val. 2016 (1 ano) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | **1. Decomp $S_{ADE}$ + Macro Real (`Ridge`) + `AR(1)`** | `4,368%` | **`4,174%`** | `4,466%` | `4,913%` | **`4,331%`** |
 | **2. `SARIMAX(1,0,0)` mensal + exógeno `GDP_const`** | `4,416%` | `4,246%` | `4,501%` | **`4,842%`** | `4,377%` |
@@ -110,9 +113,63 @@ Previsões reais em 3 datas de 2017 para `CANADA | LOJA_DESCONTO | PRODUTO_B`:
 
 ---
 
-## 6. Arquivos preservados no repositório
+## 6. Como a V3 calibra a previsão
 
-* **Entrega principal atualizada (V2):** [starter.ipynb](starter.ipynb) + [submission.csv](submission.csv) (`98.550` linhas, idêntico a `submission_v2_ensemble.csv`, reprodutível offline com `RANDOM_STATE = 42`).
-* **Histórico completo preservado em `starter_tp2/`:**
-  * Submissões: `submission_1.csv`, `submission_prophet.csv` (`0,11763`), `submission_sem_externos.csv` (`0,10723`), `submission_pib_ensemble.csv` (`0,07650`), `submission_pib_perm_cpi.csv` (`0,08023`), `submission_pib_cpi.csv` (`0,06648`), `submission_pib_cpi_polido.csv` e `submission_v2_ensemble.csv` (`0,04671`).
-  * Notebooks anteriores e dados de auditoria: `experimentos_modelos.ipynb`, `experimento_autoencoder.ipynb`, `experimento_prophet.ipynb`, `experimento_melhorias.ipynb`, `modelo_final_ensemble.ipynb`, além de `data/world_bank_macro.csv`, `data/world_bank_gdp_pcap.csv` e `data/world_bank_gdp_2009_2019.csv`.
+A V2 combina cinco previsões por média geométrica. Em log, isso equivale a dar peso de 20% a cada modelo. A V3 reutiliza essa previsão por loja, produto, país e dia. Para corrigir seu nível sem treinar um sexto modelo, calcula duas diferenças em log em relação à decomposição da V2.
+
+1. **Nível global.** Extraímos do treino o componente comum aos seis países após retirar calendário e PIB nominal per capita. Usamos a mediana dos últimos 90 dias como nível inicial. A partir daí, aplicamos a variação acumulada da média geométrica do PIB real per capita dos seis países em relação ao último ano de treino, com elasticidade unitária. Um crescimento de 2% nessa média dá um aumento de 2% no fator comum. A hipótese reduz a dependência de um coeficiente ajustado com poucos anos.
+2. **Nível relativo por país.** Ancoramos o país na mediana do seu último ano observado, depois de remover o componente comum. A variável explicativa é o log do CPI do país menos a média dos seis logs de CPI no mesmo ano. Ajustamos um único coeficiente por mínimos quadrados entre as variações anuais do desvio de vendas e as do CPI relativo, usando os países em conjunto. Durante a previsão, multiplicamos esse coeficiente pela variação do CPI relativo desde o último ano do treino e somamos o resultado à âncora.
+3. **Unidades inteiras.** Aplicamos os dois ajustes antes de arredondar. Uma unidade representa uma fração grande das vendas no Quênia, por isso a decisão foi avaliada pelo MAPE. A meia unidade compensa o truncamento presumido na geração dos dados e já existia na V2. O arredondamento da previsão final é a decisão nova.
+
+Se $p_2$ é a previsão do ensemble V2 e $\Delta_g$, $\Delta_c$ são as diferenças de nível em log, temos
+
+$$p_3 = \max\left(1,\operatorname{round}\left[(p_2+0{,}5)\exp(\Delta_g+\Delta_c)-0{,}5\right]\right).$$
+
+No primeiro registro do teste (ID `230130`), a previsão V2 é **152,1203** e a V3 exporta **154**. O modelo usa as mesmas correções de nível para as lojas e produtos de um país no mesmo dia, com diferenças discretas depois do arredondamento.
+
+### O que cada mudança acrescentou
+
+| Variante | Ano 1 | Ano 2 | Ano 3 | Anos 2–3 | Geral |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| V2 | 4,180% | 4,393% | 4,501% | 4,447% | 4,358% |
+| V2 arredondada | 4,109% | 4,336% | 4,443% | 4,390% | 4,296% |
+| V2 arredondada + nível por país | **4,101%** | 4,322% | 4,426% | 4,374% | 4,283% |
+| V2 arredondada + nível global | 4,125% | 4,173% | 4,295% | 4,234% | 4,198% |
+| **V3 completa** | 4,117% | **4,162%** | **4,272%** | **4,217%** | **4,184%** |
+
+O arredondamento sozinho reduziu o MAPE no Quênia de **4,939% para 4,552%** nos dois cortes principais. Somar as duas correções melhorou o erro geral nos seis países. A versão com ajuste por país e arredondamento teve a melhor média no primeiro ano entre as variantes da tabela. Escolhemos a V3 completa pelo menor MAPE no conjunto dos três anos.
+
+Também testamos manter o desvio global recente sobre a curva macro original da V2. Com arredondamento e ajuste por país, essa projeção atingiu 4,084% no primeiro ano e 4,719% no terceiro. Ajustar feriados sobrepostos trouxe ganhos inconsistentes entre cortes.
+
+## 7. Como ler a validação e suas limitações
+
+Em cada corte, estimamos os parâmetros apenas com vendas anteriores à data inicial da validação. Projetamos todos os dias da janela sem atualizar o modelo com as vendas desses dias. O MAPE local agrega as linhas com alvo observado. Os dois cortes com três anos completos formam a tabela por horizonte.
+
+| Treino | Validação | MAPE V2 | MAPE V3 |
+| --- | --- | ---: | ---: |
+| 2010–2012 | 2013–2015 | 4,273% | **4,174%** |
+| 2010–2013 | 2014–2016 | 4,442% | **4,193%** |
+| 2010–2014 | 2015–2016 | 4,876% | **4,337%** |
+| 2010–2015 | 2016 | 4,345% | **4,142%** |
+| 2010–2011 | 2012–2014, verificação adicional | 5,131% | **4,909%** |
+
+- **Horizontes.** O primeiro ano aproxima a distância do placar público. Os anos 2–3 aproximam a distância do privado. As janelas históricas se sobrepõem, portanto os cortes compartilham parte das observações.
+- **Censura.** O MAPE local usa os rótulos presentes no treino. A avaliação das vendas observadas abaixo ou perto dos limiares pode diferir no Kaggle porque os dias sem rótulo ficam fora do cálculo local.
+- **Dados externos.** Em todas as versões com macro, usamos indicadores anuais já realizados do Banco Mundial, inclusive nos anos avaliados. A validação mede o desempenho condicionado a esses indicadores. Em uma aplicação em tempo real, seria preciso usar projeções disponíveis na data do corte. A seção 11 do notebook declara as séries macro, a fonte dos feriados e o uso de IA. [Banco Mundial](https://data.worldbank.org/) · [Notebook](starter.ipynb)
+- **Placar.** O público corresponde a 2017 e o privado a 2018–2019. Registre a pontuação e a posição de cada envio junto com o nome do CSV, para manter a associação entre arquivo e resultado.
+
+## 8. Como reproduzir e se preparar para explicar
+
+1. Abra `starter.ipynb` na pasta `starter_tp2`, com `data/train.csv` e `data/test.csv` disponíveis. Selecione um kernel Python com NumPy, pandas, Matplotlib, scikit-learn, statsmodels, Prophet e holidays.
+2. Reinicie o kernel e execute todas as células em ordem. O notebook usa `RANDOM_STATE = 42`. Confira a escada de modelos na seção 8, a previsão exemplo na seção 9 e a tabela de calibração da V3 na seção 10.
+3. A célula final de previsão gera `submission.csv` com as colunas `id,num_sold`, 98.550 previsões inteiras positivas e a mesma ordem de IDs do teste.
+
+### Perguntas para revisar
+
+- **Por que 364 dias no baseline?** São 52 semanas completas. Isso mantém o dia da semana e oferece uma referência simples.
+- **Por que usar A, D e E para estimar o mix?** A soma desses produtos serve de referência anual para medir as participações relativas e separar o ciclo bienal de B e C.
+- **Por que modelos diferentes no ensemble?** A decomposição explicita os fatores, o SARIMAX estima a persistência mensal, o Prophet ajusta calendário por país, o Huber reduz a influência de extremos e as árvores capturam interações no resíduo. A média geométrica agrega os cinco na escala logarítmica.
+- **Qual é a diferença entre somar meia unidade e arredondar?** A primeira operação ajusta o nível estimado antes de modelar. A segunda converte a previsão final para a unidade em que as vendas são registradas.
+- **Qual hipótese mais importa a três anos?** A trajetória do nível global, cuja projeção depende do PIB real. Um cenário macro incorreto afeta todas as séries. Nos cortes locais, a correção global com arredondamento concentrou a maior parte do ganho da V3.
+
+[Notebook principal](starter.ipynb) · [Submissão V3](submission.csv) · [Submissão V2](submission_v2_ensemble.csv)

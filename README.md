@@ -37,7 +37,7 @@ Previsão diária de demanda (`num_sold`) para **90 séries temporais** ($6 \tex
 | **3** | HistGradientBoosting ($\ln y$) | 6,24% | **6,36%** | **9,53%** | — |
 | **4** | Híbrido (Tendência Ridge + Resíduos HGBR) | **5,98%** | 6,70% | 9,83% | — |
 
-*(Tabela será atualizada com dados externos macroeconômicos, ensemble final e resultados oficiais do Kaggle).*
+Esses são os experimentos iniciais. No protocolo posterior de três anos, a V2 obteve **4,358% de MAPE local** e **4,671% no placar público**. A V3 obteve **4,184% de MAPE local** e ainda aguarda avaliação no Kaggle. [Guia de estudo](starter_tp2/GUIA_MODELO_ENSEMBLE.md) · [Notebook](starter_tp2/starter.ipynb) · [CSV V3](starter_tp2/submission.csv)
 
 ---
 
